@@ -1,0 +1,51 @@
+{
+  "layers": [
+    {
+      "id": "lau-population",
+      "name": "LAU Population (2024)",
+      "url": "https://ec.europa.eu/eurostat/cache/GISCO/vector-tiles/LAU/2024/tiles/{z}/{x}/{y}.pbf",
+      "sourceLayer": "LAU_RG_01M_2024_4326.geojson",
+      "fieldName": "POP_2024",
+      "promoteId": "GISCO_ID",
+      "projection": "EPSG:3857",
+      "style": {
+        "thresholds": [0, 1000, 5000, 20000, 100000, 500000],
+        "colors": [
+          "#ffffcc",
+          "#ffeda0",
+          "#feb24c",
+          "#fd8d3c",
+          "#f03b20",
+          "#bd0026"
+        ]
+      },
+      "legend": {
+        "title": "Population (2024)"
+      }
+    },
+    {
+      "id": "ev-statistics",
+      "name": "EV Average Distance (Local)",
+      "url": "http://localhost:5500/vectortiles/output/3857/{z}/{x}/{y}.pbf",
+      "sourceLayer": "acc_lau_2024_evcs_2024_avg_dist",
+      "fieldName": "mean",
+      "promoteId": "GISCO_ID",
+      "projection": "EPSG:3857",
+      "style": {
+        "thresholds": [1000, 2000, 3000, 4000, 5000, 10000],
+        "colors": [
+          "#FDE725",
+          "#8ED645",
+          "#35B779",
+          "#21918C",
+          "#31688E",
+          "#443983",
+          "#440154"
+        ]
+      },
+      "legend": {
+        "title": "Avg Distance (m)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "layers": [
+    {
+      "id": "ev-statistics",
+      "name": "EV Average Distance (Local)",
+      "url": "http://localhost:5500/vectortiles/output/3035/{z}/{x}/{y}.pbf",
+      "sourceLayer": "acc_lau_2024_evcs_2024_avg_dist",
+      "fieldName": "mean",
+      "promoteId": "GISCO_ID",
+      "projection": "EPSG:3035",
+      "style": {
+        "thresholds": [1000, 2000, 3000, 4000, 5000, 10000],
+        "colors": [
+          "#FDE725",
+          "#8ED645",
+          "#35B779",
+          "#21918C",
+          "#31688E",
+          "#443983",
+          "#440154"
+        ]
+      },
+      "legend": {
+        "title": "Avg Distance (m)"
+      }
+    }
+  ]
+}

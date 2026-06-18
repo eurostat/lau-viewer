@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eurostat LAU Viewer - MapLibre</title>
+
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- MapLibre GL JS CDN -->
+    <script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+    <link
+      href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --bg-primary: #0f172a;
+        --bg-glass: rgba(15, 23, 42, 0.75);
+        --bg-glass-hover: rgba(30, 41, 59, 0.85);
+        --border-glass: rgba(255, 255, 255, 0.08);
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --accent-primary: #6366f1;
+        --accent-glow: rgba(99, 102, 241, 0.15);
+        --accent-hover: #4f46e5;
+        --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body,
+      html {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        font-family:
+          "Plus Jakarta Sans",
+          -apple-system,
+          sans-serif;
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+      }
+
+      #map {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Dashboard Container */
+      .dashboard-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none; /* Let clicks pass through to map */
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 24px;
+        z-index: 10;
+      }
+
+      .glass-panel {
+        background: var(--bg-glass);
+        backdrop-filter: blur(16px) saturate(180%);
+        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        border: 1px solid var(--border-glass);
+        border-radius: 16px;
+        pointer-events: auto; /* Re-enable clicks */
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        transition: var(--transition-smooth);
+      }
+
+      .glass-panel:hover {
+        border-color: rgba(255, 255, 255, 0.15);
+        background: var(--bg-glass-hover);
+      }
+
+      /* Sidebar Control Panel */
+      .sidebar {
+        width: 280px;
+        max-height: calc(100vh - 48px);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 18px;
+        overflow-y: auto;
+      }
+
+      header h1 {
+        font-family: "Outfit", sans-serif;
+        font-size: 22px;
+        font-weight: 700;
+        background: linear-gradient(135deg, #fff 30%, #a5b4fc 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 6px;
+      }
+
+      header p {
+        font-size: 12px;
+        color: var(--text-secondary);
+        line-height: 1.5;
+      }
+
+      .section-divider {
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          var(--border-glass) 0%,
+          transparent 100%
+        );
+        margin: 2px 0;
+      }
+
+      /* Control Items */
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .control-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      /* Dropdown selector */
+      .select-dropdown {
+        width: 100%;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-family: inherit;
+        outline: none;
+        cursor: pointer;
+        transition: var(--transition-smooth);
+      }
+
+      .select-dropdown:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+
+      .select-dropdown option {
+        background: var(--bg-primary);
+        color: #fff;
+      }
+
+      /* Opacity Slider */
+      .slider-container {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: rgba(255, 255, 255, 0.03);
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .slider-container input[type="range"] {
+        flex-grow: 1;
+        appearance: none;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.15);
+        outline: none;
+        cursor: pointer;
+      }
+
+      .slider-container input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent-primary);
+        box-shadow: 0 0 8px var(--accent-primary);
+        transition: var(--transition-smooth);
+      }
+
+      .slider-container input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.2);
+        background: #fff;
+      }
+
+      .slider-value {
+        font-size: 12px;
+        font-weight: 600;
+        min-width: 32px;
+        text-align: right;
+      }
+
+      /* Toggle Button / Switches */
+      .switch-container {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(255, 255, 255, 0.03);
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .switch-label {
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .switch {
+        position: relative;
+        display: inline-block;
+        width: 44px;
+        height: 22px;
+      }
+
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+
+      .slider-toggle {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(255, 255, 255, 0.15);
+        transition: 0.3s;
+        border-radius: 34px;
+      }
+
+      .slider-toggle:before {
+        position: absolute;
+        content: "";
+        height: 16px;
+        width: 16px;
+        left: 3px;
+        bottom: 3px;
+        background-color: white;
+        transition: 0.3s;
+        border-radius: 50%;
+      }
+
+      input:checked + .slider-toggle {
+        background-color: var(--accent-primary);
+        box-shadow: 0 0 10px var(--accent-glow);
+      }
+
+      input:checked + .slider-toggle:before {
+        transform: translateX(22px);
+      }
+
+      /* Choropleth Legend */
+      .legend-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 4px;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 12px;
+        color: #e2e8f0;
+        cursor: pointer;
+        padding: 4px 8px;
+        border-radius: 6px;
+        transition: var(--transition-smooth);
+      }
+
+      .legend-item:hover {
+        background: rgba(255, 255, 255, 0.05);
+        transform: translateX(4px);
+      }
+
+      .color-box {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        box-shadow: 0 0 6px rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      /* Detail/Stats Panel (Right Side) */
+      .info-panel {
+        position: absolute;
+        top: 24px;
+        right: 24px;
+        width: 260px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .info-title {
+        font-family: "Outfit", sans-serif;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .info-title::before {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 12px;
+        background: var(--accent-primary);
+        border-radius: 3px;
+      }
+
+      .info-placeholder {
+        font-size: 12px;
+        color: var(--text-secondary);
+        line-height: 1.6;
+        text-align: center;
+        padding: 20px 10px;
+        border: 1px dashed rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .stat-card {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        padding: 12px 14px;
+        border-radius: 8px;
+      }
+
+      .stat-val {
+        font-family: "Outfit", sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: #fff;
+        margin-top: 2px;
+      }
+
+      .stat-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-secondary);
+      }
+
+      /* Utility Buttons */
+      .button-nav {
+        padding: 10px 14px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: var(--transition-smooth);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .button-nav:hover {
+        background: var(--accent-primary);
+        border-color: var(--accent-primary);
+        box-shadow: 0 0 12px var(--accent-glow);
+      }
+
+      /* Custom Popup Styling */
+      .custom-popup .maplibregl-popup-content {
+        background: rgba(15, 23, 42, 0.9);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #f8fafc;
+        border-radius: 12px;
+        padding: 12px 16px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+        font-family: "Plus Jakarta Sans", sans-serif;
+      }
+
+      .custom-popup .maplibregl-popup-tip {
+        border-top-color: rgba(15, 23, 42, 0.9) !important;
+        border-bottom-color: rgba(15, 23, 42, 0.9) !important;
+      }
+
+      .popup-header {
+        font-size: 13px;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 6px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 4px;
+      }
+
+      .popup-row {
+        font-size: 11px;
+        color: var(--text-secondary);
+        margin-top: 3px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .popup-row strong {
+        color: #cbd5e1;
+      }
+
+      .maplibregl-ctrl-attrib {
+        background: var(--bg-glass) !important;
+        border: 1px solid var(--border-glass) !important;
+        border-radius: 8px !important;
+        margin: 10px !important;
+        color: var(--text-secondary) !important;
+      }
+      .maplibregl-ctrl-attrib a {
+        color: var(--accent-primary) !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+
+    <div class="dashboard-container">
+      <!-- Sidebar Controls -->
+      <div class="sidebar glass-panel">
+        <header>
+          <h1>LAU Viewer</h1>
+          <p>Map viewer for Local Administrative Units.</p>
+        </header>
+
+        <div class="section-divider"></div>
+
+        <!-- Layer Selector -->
+        <div class="control-group">
+          <span class="control-label">Select Active Layer</span>
+          <select id="layer-selector" class="select-dropdown">
+            <option value="">Loading config...</option>
+          </select>
+        </div>
+
+        <!-- View controls -->
+        <div class="control-group">
+          <span class="control-label">Projection Mode</span>
+          <div class="switch-container">
+            <span class="switch-label">Globe View</span>
+            <label class="switch">
+              <input type="checkbox" id="projection-toggle" checked />
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Layer Controls -->
+        <div class="control-group">
+          <span class="control-label">Layer Opacity</span>
+          <div class="slider-container">
+            <input
+              type="range"
+              id="opacity-slider"
+              min="0"
+              max="100"
+              value="75"
+            />
+            <span class="slider-value" id="opacity-val">75%</span>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <!-- Legend -->
+        <div class="control-group">
+          <span class="control-label" id="legend-title">Legend</span>
+          <div class="legend-list" id="legend-container"></div>
+        </div>
+      </div>
+
+      <!-- Detail Stats Panel (Floating Right) -->
+      <div class="info-panel glass-panel" id="detail-panel">
+        <div class="info-title">Feature Inspector</div>
+        <div class="info-placeholder" id="placeholder-text">
+          Hover cursor over a municipality to inspect Local Administrative Unit
+          (LAU) details.
+        </div>
+        <div class="stats-grid" id="stats-data" style="display: none">
+          <div class="stat-card">
+            <div class="stat-label">Municipality Name</div>
+            <div class="stat-val" id="stat-name">N/A</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">GISCO Identifier</div>
+            <div
+              class="stat-val"
+              style="
+                font-size: 14px;
+                font-family: monospace;
+                letter-spacing: 0px;
+              "
+              id="stat-id"
+            >
+              N/A
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label" id="stat-metric-label">Value</div>
+            <div class="stat-val" id="stat-pop" style="color: #feb24c">N/A</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Source Layer</div>
+            <div
+              class="stat-val"
+              style="
+                font-size: 10px;
+                font-weight: normal;
+                color: var(--text-secondary);
+              "
+              id="stat-layer"
+            >
+              N/A
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Init MapLibre with only the basemap layer
+      const map = new maplibregl.Map({
+        container: "map",
+        style: {
+          version: 8,
+          sources: {
+            basemap: {
+              type: "raster",
+              tiles: [
+                "https://gisco-services.ec.europa.eu/maps/tiles/OSMPositronBackground/EPSG3857/{z}/{x}/{y}.png",
+              ],
+              tileSize: 256,
+              attribution:
+                "© EuroGeographics | Map background © OpenStreetMap contributors",
+            },
+          },
+          layers: [
+            {
+              id: "basemap-layer",
+              type: "raster",
+              source: "basemap",
+              minzoom: 0,
+              maxzoom: 22,
+            },
+          ],
+        },
+        center: [10, 50],
+        zoom: 3.8,
+      });
+
+      // Add standard navigation controls
+      map.addControl(
+        new maplibregl.NavigationControl({
+          showCompass: true,
+          visualizePitch: true,
+        }),
+        "bottom-right",
+      );
+
+      // Global states
+      let config = null;
+      let activeLayer = null;
+      let hoveredFeatureId = null;
+
+      const popup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        className: "custom-popup",
+        offset: 15,
+      });
+
+      map.on("load", () => {
+        // Set projection to globe initially
+        map.setProjection({
+          type: "globe",
+        });
+
+        // Fetch and parse config.json
+        fetch("config.json")
+          .then((res) => res.json())
+          .then((data) => {
+            config = data;
+            populateLayerSelector();
+            loadLayer(config.layers[0].id);
+          })
+          .catch((err) => {
+            console.error("Failed to load config.json:", err);
+            document.getElementById("layer-selector").innerHTML =
+              "<option>Error loading config</option>";
+          });
+      });
+
+      function populateLayerSelector() {
+        const selector = document.getElementById("layer-selector");
+        selector.innerHTML = "";
+        config.layers.forEach((layer) => {
+          const opt = document.createElement("option");
+          opt.value = layer.id;
+          opt.innerText = layer.name;
+          selector.appendChild(opt);
+        });
+        selector.addEventListener("change", (e) => loadLayer(e.target.value));
+      }
+
+      function loadLayer(layerId) {
+        const layerConf = config.layers.find((l) => l.id === layerId);
+        if (!layerConf) return;
+
+        activeLayer = layerConf;
+        hoveredFeatureId = null;
+        popup.remove();
+
+        // Reset info card
+        document.getElementById("placeholder-text").style.display = "block";
+        document.getElementById("stats-data").style.display = "none";
+
+        // Remove previous vector layer and source if they exist
+        if (map.getLayer("lau-fill")) {
+          map.removeLayer("lau-fill");
+        }
+        if (map.getSource("tiles")) {
+          map.removeSource("tiles");
+        }
+
+        // Add new source
+        map.addSource("tiles", {
+          type: "vector",
+          tiles: [layerConf.url],
+          promoteId: layerConf.promoteId || "GISCO_ID",
+          minzoom: 0,
+          maxzoom: 14,
+        });
+
+        // Build dynamic fill-color expression
+        const thresholds = layerConf.style.thresholds;
+        const colors = layerConf.style.colors;
+
+        const interpExpression = [
+          "interpolate",
+          ["linear"],
+          ["to-number", ["get", layerConf.fieldName], 0],
+        ];
+
+        for (let i = 0; i < thresholds.length; i++) {
+          interpExpression.push(thresholds[i]);
+          interpExpression.push(colors[i]);
+        }
+
+        const fillColorExpression = [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          "#ff0000", // Hover color is solid red
+          interpExpression,
+        ];
+
+        // Add new fill layer (no polygon outline/stroke)
+        map.addLayer({
+          id: "lau-fill",
+          type: "fill",
+          source: "tiles",
+          "source-layer": layerConf.sourceLayer,
+          paint: {
+            "fill-color": fillColorExpression,
+            "fill-opacity":
+              parseFloat(document.getElementById("opacity-slider").value) / 100,
+          },
+        });
+
+        // Update details label and source info
+        document.getElementById("stat-layer").innerText = layerConf.sourceLayer;
+        document.getElementById("stat-metric-label").innerText =
+          layerConf.fieldName;
+
+        // Generate legend
+        buildLegend(layerConf);
+      }
+
+      function buildLegend(layerConf) {
+        const legendContainer = document.getElementById("legend-container");
+        legendContainer.innerHTML = "";
+
+        const legendTitle = document.getElementById("legend-title");
+        if (legendTitle) {
+          legendTitle.innerText =
+            layerConf.legend && layerConf.legend.title
+              ? layerConf.legend.title
+              : "Legend";
+        }
+
+        const thresholds = layerConf.style.thresholds;
+        const colors = layerConf.style.colors;
+
+        for (let i = thresholds.length - 1; i >= 0; i--) {
+          const item = document.createElement("div");
+          item.className = "legend-item";
+
+          const colorBox = document.createElement("div");
+          colorBox.className = "color-box";
+          colorBox.style.backgroundColor = colors[i];
+
+          const label = document.createElement("span");
+          const min = thresholds[i];
+          const next = thresholds[i + 1];
+
+          if (next === undefined) {
+            label.innerText = `${min.toLocaleString()}+`;
+          } else {
+            label.innerText = `${min.toLocaleString()} – ${next.toLocaleString()}`;
+          }
+
+          item.appendChild(colorBox);
+          item.appendChild(label);
+
+          legendContainer.appendChild(item);
+        }
+      }
+
+      // Mouse Hover Interactions on the fill layer
+      map.on("mousemove", "lau-fill", (e) => {
+        if (e.features.length > 0 && activeLayer) {
+          map.getCanvas().style.cursor = "pointer";
+          const feature = e.features[0];
+          const props = feature.properties;
+          const giscoId = props.GISCO_ID || props.LAU_ID || feature.id;
+
+          if (hoveredFeatureId !== null && hoveredFeatureId !== giscoId) {
+            map.setFeatureState(
+              {
+                source: "tiles",
+                sourceLayer: activeLayer.sourceLayer,
+                id: hoveredFeatureId,
+              },
+              { hover: false },
+            );
+          }
+
+          hoveredFeatureId = giscoId;
+
+          if (giscoId) {
+            map.setFeatureState(
+              {
+                source: "tiles",
+                sourceLayer: activeLayer.sourceLayer,
+                id: hoveredFeatureId,
+              },
+              { hover: true },
+            );
+          }
+
+          // Extract values
+          const name =
+            props.LAU_NAME ||
+            props.LAU_LABEL ||
+            props.name ||
+            "Unnamed Municipality";
+          const code = props.GISCO_ID || props.LAU_ID || "N/A";
+          const valueVal = props[activeLayer.fieldName];
+          const valueText =
+            valueVal !== undefined && valueVal !== null
+              ? Number(valueVal).toLocaleString()
+              : "No data";
+
+          // Update details panel
+          document.getElementById("placeholder-text").style.display = "none";
+          document.getElementById("stats-data").style.display = "grid";
+          document.getElementById("stat-name").innerText = name;
+          document.getElementById("stat-id").innerText = code;
+          document.getElementById("stat-pop").innerText = valueText;
+          document.getElementById("stat-pop").style.color =
+            activeLayer.style.colors[
+              Math.min(activeLayer.style.colors.length - 1, 3)
+            ];
+
+          // Update popup
+          popup
+            .setLngLat(e.lngLat)
+            .setHTML(
+              `
+                        <div class="popup-header">${name}</div>
+                        <div class="popup-row"><strong>LAU ID:</strong> <span>${code}</span></div>
+                        <div class="popup-row"><strong>${activeLayer.fieldName}:</strong> <span>${valueText}</span></div>
+                    `,
+            )
+            .addTo(map);
+        }
+      });
+
+      map.on("mouseleave", "lau-fill", () => {
+        map.getCanvas().style.cursor = "";
+
+        if (hoveredFeatureId !== null && activeLayer) {
+          map.setFeatureState(
+            {
+              source: "tiles",
+              sourceLayer: activeLayer.sourceLayer,
+              id: hoveredFeatureId,
+            },
+            { hover: false },
+          );
+          hoveredFeatureId = null;
+        }
+
+        document.getElementById("placeholder-text").style.display = "block";
+        document.getElementById("stats-data").style.display = "none";
+        popup.remove();
+      });
+
+      // Layer Opacity slider
+      document
+        .getElementById("opacity-slider")
+        .addEventListener("input", (e) => {
+          const opacity = parseFloat(e.target.value) / 100;
+          document.getElementById("opacity-val").innerText =
+            `${e.target.value}%`;
+          if (map.getLayer("lau-fill")) {
+            map.setPaintProperty("lau-fill", "fill-opacity", opacity);
+          }
+        });
+
+      // Projection toggle
+      document
+        .getElementById("projection-toggle")
+        .addEventListener("change", (e) => {
+          const isGlobe = e.target.checked;
+          map.setProjection({
+            type: isGlobe ? "globe" : "mercator",
+          });
+        });
+
+      // Dummy filter interaction
+      function filterLegend(min, max) {
+        console.log(`Filtering for metrics between ${min} and ${max}`);
+      }
+    </script>
+  </body>
+</html>
